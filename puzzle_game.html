@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>6-Stage Word Puzzle</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #1b1e3c, #050510);
+      color: #f5f5f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .game-container {
+      background: rgba(15, 15, 30, 0.9);
+      border-radius: 20px;
+      padding: 24px 28px;
+      width: 95%;
+      max-width: 480px;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.5);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.4rem;
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
+    .stage-info {
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+      opacity: 0.8;
+    }
+    .question {
+      margin: 12px 0 16px;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+      margin-bottom: 10px;
+      box-sizing: border-box;
+    }
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: none;
+      background: #4f46e5;
+      color: white;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+    }
+    button:hover {
+      background: #6366f1;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.7);
+      transform: translateY(-1px);
+    }
+    button:active {
+      transform: translateY(1px);
+      box-shadow: none;
+    }
+    .message {
+      margin-top: 10px;
+      font-size: 0.95rem;
+      min-height: 1.2em;
+    }
+    .message.ok { color: #4ade80; }
+    .message.err { color: #f97373; }
+    .letters {
+      margin-top: 18px;
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+    .letters span {
+      display: inline-block;
+      min-width: 1.3em;
+      text-align: center;
+      margin-right: 2px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: rgba(148, 163, 255, 0.15);
+      border: 1px solid rgba(129, 140, 248, 0.4);
+    }
+    .final-block {
+      margin-top: 18px;
+      border-top: 1px solid rgba(148, 163, 255, 0.3);
+      padding-top: 14px;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>6-Stage Word Puzzle</h1>
+    <div class="stage-info" id="stage-info"></div>
+    <div class="question" id="question"></div>
+    <input type="text" id="answer-input" autocomplete="off" />
+    <button id="submit-btn">제출</button>
+    <div class="message" id="message"></div>
+    <div class="letters" id="letters"></div>
+    <div class="final-block" id="final-block" style="display: none;">
+      <div>모인 글자들: <span id="final-letters"></span></div>
+      <div style="margin-top: 6px;">최종 단어: <strong id="final-word"></strong></div>
+    </div>
+  </div>
+
+  <script>
+    // ====== 여기만 바꾸면 퍼즐 내용 전체 커스터마이징 가능 ======
+    const stages = [
+      {
+        name: "Stage 1 - Space",
+        question: "우주 관련 영어 단어 (예시: orbit).",
+        answer: "orbit",
+        letterIndex: 0, // o
+      },
+      {
+        name: "Stage 2 - Math / Logic",
+        question: "수학/논리 느낌 나는 영어 단어 (예시: prime).",
+        answer: "prime",
+        letterIndex: 1, // r
+      },
+      {
+        name: "Stage 3 - Our Memory",
+        question: "우리 첫 만남/추억을 떠올리게 하는 단어 (예시: tinder).",
+        answer: "tinder",
+        letterIndex: 2, // n
+      },
+      {
+        name: "Stage 4 - Game",
+        question: "자기가 좋아하는 게임 장르 느낌 (예시: shooter).",
+        answer: "shooter",
+        letterIndex: 3, // o
+      },
+      {
+        name: "Stage 5 - CS / Coding",
+        question: "컴퓨터/코딩 관련 단어 (예시: python).",
+        answer: "python",
+        letterIndex: 4, // o
+      },
+      {
+        name: "Stage 6 - Feeling",
+        question: "우리 관계/감정을 담은 단어 (예시: always).",
+        answer: "always",
+        letterIndex: 1, // l
+      },
+    ];
+    // ============================================================
+
+    let currentStage = 0;
+    const collectedLetters = [];
+
+    const stageInfoEl = document.getElementById("stage-info");
+    const questionEl = document.getElementById("question");
+    const inputEl = document.getElementById("answer-input");
+    const submitBtn = document.getElementById("submit-btn");
+    const messageEl = document.getElementById("message");
+    const lettersEl = document.getElementById("letters");
+    const finalBlockEl = document.getElementById("final-block");
+    const finalLettersEl = document.getElementById("final-letters");
+    const finalWordEl = document.getElementById("final-word");
+
+    function renderStage() {
+      const stage = stages[currentStage];
+      stageInfoEl.textContent = `${stage.name} (${currentStage + 1} / ${stages.length})`;
+      questionEl.textContent = stage.question;
+      messageEl.textContent = "";
+      messageEl.className = "message";
+      inputEl.value = "";
+      inputEl.focus();
+    }
+
+    function updateLettersView() {
+      lettersEl.innerHTML = "";
+      if (collectedLetters.length === 0) return;
+      lettersEl.textContent = "현재까지 모은 글자: ";
+      collectedLetters.forEach((ch) => {
+        const span = document.createElement("span");
+        span.textContent = ch;
+        lettersEl.appendChild(span);
+      });
+    }
+
+    function finishGame() {
+      finalBlockEl.style.display = "block";
+      finalLettersEl.textContent = collectedLetters.join(" ");
+      finalWordEl.textContent = collectedLetters.join("");
+      questionEl.textContent = "끝까지 풀었어! 혹시 이 단어의 의미를 눈치챘을까? :)";
+      stageInfoEl.textContent = "All Stages Cleared!";
+      inputEl.style.display = "none";
+      submitBtn.style.display = "none";
+    }
+
+    submitBtn.addEventListener("click", () => {
+      const stage = stages[currentStage];
+      const userAnswer = inputEl.value.trim().toLowerCase();
+
+      if (!userAnswer) return;
+
+      if (userAnswer === stage.answer.toLowerCase()) {
+        messageEl.textContent = "정답! 다음 스테이지로 이동합니다 ✨";
+        messageEl.className = "message ok";
+
+        const idx = stage.letterIndex;
+        if (idx >= 0 && idx < stage.answer.length) {
+          collectedLetters.push(stage.answer[idx]);
+          updateLettersView();
+        }
+
+        currentStage += 1;
+        if (currentStage < stages.length) {
+          setTimeout(renderStage, 600);
+        } else {
+          setTimeout(finishGame, 600);
+        }
+      } else {
+        messageEl.textContent = "오답! 다시 한 번 생각해볼까? 😉";
+        messageEl.className = "message err";
+      }
+    });
+
+    // 엔터키로 제출
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        submitBtn.click();
+      }
+    });
+
+    renderStage();
+  </script>
+</body>
+</html>
